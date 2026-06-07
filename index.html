@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <title>Harsha PCB - Customer Pattern Designer</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #121214; color: #fff; text-align: center; padding: 20px; }
+        
+        /* 🔵 ලෝගෝ එක සහ මාතෘකාව වම් පැත්තට තැබීම සඳහා වන ස්ටයිල්ස් */
+        .header-container {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            max-width: 95%;
+            margin: 0 auto 20px auto;
+            gap: 20px;
+            text-align: left;
+        }
+        .business-logo {
+            max-width: 100px; /* ලෝගෝ එකේ ප්‍රමාණය */
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,255,204,0.15);
+        }
+        .header-text h1 {
+            color: #00ffcc;
+            margin: 0;
+            font-size: 28px;
+        }
+        .header-text p {
+            color: #aaa;
+            margin: 5px 0 0 0;
+            font-size: 14px;
+        }
+
+        .container { max-width: 95%; margin: auto; background: #1c1c24; padding: 25px; border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.6); border: 1px solid #2d2d3a; }
+        .controls { margin-bottom: 20px; background: #252533; padding: 15px; border-radius: 8px; display: flex; justify-content: center; gap: 25px; align-items: center; flex-wrap: wrap; }
+        input[type="number"] { background: #121214; color: #00ffcc; border: 2px solid #00ffcc; padding: 8px 10px; font-size: 16px; font-weight: bold; border-radius: 5px; width: 70px; text-align: center; }
+        select { background: #121214; color: #00ffcc; border: 1px solid #444; padding: 8px 15px; font-size: 16px; font-weight: bold; border-radius: 5px; }
+        .grid-wrapper { overflow-x: auto; padding: 10px; margin-bottom: 10px; }
+        .grid-header { display: flex; justify-content: center; margin-bottom: 10px; font-weight: bold; color: #00ffcc; }
+        .row { display: flex; justify-content: center; gap: 6px; margin-bottom: 6px; align-items: center; }
+        .step-label { width: 80px; text-align: right; padding-right: 15px; color: #aaa; font-size: 14px; flex-shrink: 0; }
+        .box { width: 38px; height: 38px; background-color: #333; border: 2px solid #555; border-radius: 6px; cursor: pointer; transition: 0.15s; flex-shrink: 0; }
+        .box.active { background-color: #00ffcc; border-color: #fff; box-shadow: 0 0 12px #00ffcc; }
+        .ch-label { width: 42px; text-align: center; font-size: 12px; flex-shrink: 0; }
+        button { background-color: #00ffcc; color: #121214; border: none; padding: 12px 24px; font-size: 15px; font-weight: bold; border-radius: 5px; cursor: pointer; margin: 10px 5px; transition: 0.2s; }
+        button:hover { background-color: #00ccaa; }
+        .btn-add-step { background-color: #ffaa00; color: #000; padding: 8px 20px; font-size: 14px; margin-top: 5px; margin-bottom: 15px; border-radius: 5px; cursor: pointer; font-weight: bold; border: none; }
+        .btn-add-step:hover { background-color: #dd9900; }
+        .btn-download { background-color: #0088ff; color: #fff; width: 95%; margin-top: 20px; font-size: 16px; padding: 15px; }
+        .btn-download:hover { background-color: #0066cc; }
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <div>
+            <img src="logo.jpg" alt="Harsha PCB Logo" class="business-logo">
+        </div>
+        <div class="header-text">
+            <h1>Harsha PCB</h1>
+            <p>Flasher Pattern Designer - ඔබේ රටා ඔබම නිර්මාණය කරගන්න</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="controls">
+            <div>
+                <label style="font-weight: bold;">Channels (ඔබේ බෝඩ් එකේ CH ගණන): </label>
+                <input type="number" id="channel-input" value="5" min="3" max="18" oninput="resetGrid()">
+            </div>
+            <div>
+                <label>රටා අංකය (1-50): </label>
+                <select id="pattern-select" onchange="loadPattern()"></select>
+                <span id="status-text" style="margin-left: 10px; color: #ffbb00; font-size: 14px;">(තවම සේව් කර නැත)</span>
+            </div>
+        </div>
+
+        <div class="grid-wrapper">
+            <div class="grid-header" id="grid-header"></div>
+            <div id="designer-grid"></div>
+        </div>
+
+        <button class="btn-add-step" onclick="addNewStep()">Add Step (+)</button>
+        <button class="btn-add-step" onclick="deleteLastStep()" style="background-color: #ff4444; color: #fff;">Delete Last Step (-)</button>
+        <br>
+        <button onclick="saveCurrentPattern()">රටාව මතක තබාගන්න (Save Pattern)</button>
+        <button onclick="clearGrid()" style="background-color: #444; color: #fff;">Clear</button>
+        <br>
+        
+        <button class="btn-download" onclick="downloadTxtFile()">රටා අඩංගු Text File එක Download කරගන්න</button>
+    </div>
+
+    <script>
+        const totalPatterns = 50;
+        let allPatternsData = {};
+        let currentMaxSteps = 10;
+
+        const pSelect = document.getElementById('pattern-select');
+        for(let i=1; i<=totalPatterns; i++) {
+            let opt = document.createElement('option'); opt.value = i; opt.innerText = "Pattern " + i; pSelect.appendChild(opt);
+        }
+
+        function resetGrid() { currentMaxSteps = 10; initGrid(); }
+
+        function initGrid() {
+            let chCount = parseInt(document.getElementById('channel-input').value) || 5;
+            if (chCount < 3) chCount = 3; if (chCount > 18) chCount = 18;
+            
+            for(let p=1; p<=totalPatterns; p++) { allPatternsData[p] = Array(currentMaxSteps).fill("0b0"); }
+
+            let header = document.getElementById('grid-header');
+            header.innerHTML = '<div style="width: 80px;">පියවර</div>';
+            for(let c = 1; c <= chCount; c++) header.innerHTML += `<div class="ch-label">CH${c}</div>`;
+
+            let grid = document.getElementById('designer-grid');
+            grid.innerHTML = '';
+            for (let step = 1; step <= currentMaxSteps; step++) createRowElement(step, chCount);
+            
+            document.getElementById('status-text').innerText = "(නව සැකසුමකි)";
+            document.getElementById('status-text').style.color = "#ffbb00";
+        }
+
+        function createRowElement(step, chCount) {
+            let grid = document.getElementById('designer-grid');
+            let row = document.createElement('div');
+            row.className = 'row';
+            row.innerHTML = `<div class="step-label">Step ${step}</div>`;
+            for (let c = 1; c <= chCount; c++) {
+                row.innerHTML += `<div class="box" data-step="${step}" data-ch="${c}" onclick="this.classList.toggle('active')"></div>`;
+            }
+            grid.appendChild(row);
+        }
+
+        function addNewStep() {
+            currentMaxSteps++;
+            let chCount = parseInt(document.getElementById('channel-input').value) || 5;
+            createRowElement(currentMaxSteps, chCount);
+            for(let p=1; p<=totalPatterns; p++) allPatternsData[p].push("0b0");
+        }
+
+        function deleteLastStep() {
+            if (currentMaxSteps <= 1) {
+                alert("සියලුම පියවරවල් මකා දැමිය නොහැක!");
+                return;
+            }
+            let grid = document.getElementById('designer-grid');
+            if (grid.lastChild) {
+                grid.removeChild(grid.lastChild);
+            }
+            for(let p=1; p<=totalPatterns; p++) {
+                if(allPatternsData[p] && allPatternsData[p].length > 0) {
+                    allPatternsData[p].pop();
+                }
+            }
+            currentMaxSteps--;
+        }
+
+        function saveCurrentPattern() {
+            let pNum = pSelect.value;
+            let chCount = parseInt(document.getElementById('channel-input').value) || 5;
+            let currentSteps = [];
+            for (let step = 1; step <= currentMaxSteps; step++) {
+                let bin = "0b";
+                for (let c = 1; c <= chCount; c++) {
+                    let box = document.querySelector(`.box[data-step="${step}"][data-ch="${c}"]`);
+                    bin += (box && box.classList.contains('active')) ? "1" : "0";
+                }
+                currentSteps.push(bin);
+            }
+            allPatternsData[pNum] = currentSteps;
+            allPatternsData[pNum].maxSteps = currentMaxSteps;
+            document.getElementById('status-text').innerText = "✓ සේව් කරන ලදී! (Steps: " + currentMaxSteps + ")";
+            document.getElementById('status-text').style.color = "#00ffcc";
+        }
+
+        function loadPattern() {
+            let pNum = pSelect.value;
+            let chCount = parseInt(document.getElementById('channel-input').value) || 5;
+            if(allPatternsData[pNum].maxSteps) {
+                currentMaxSteps = allPatternsData[pNum].maxSteps;
+                let header = document.getElementById('grid-header');
+                header.innerHTML = '<div style="width: 80px;">පියවර</div>';
+                for(let c = 1; c <= chCount; c++) header.innerHTML += `<div class="ch-label">CH${c}</div>`;
+                let grid = document.getElementById('designer-grid');
+                grid.innerHTML = '';
+                for (let step = 1; step <= currentMaxSteps; step++) createRowElement(step, chCount);
+            }
+            document.querySelectorAll('.box').forEach(b => b.classList.remove('active'));
+            let steps = allPatternsData[pNum];
+            let isBlank = true;
+            for(let s=0; s<currentMaxSteps; s++) {
+                if(!steps[s]) continue;
+                let binStr = steps[s].replace("0b", "");
+                if(parseInt(binStr, 2) > 0) isBlank = false;
+                for(let i=0; i<chCount; i++) {
+                    let chNum = i + 1;
+                    if(binStr[i] === "1") {
+                        let box = document.querySelector(`.box[data-step="${s+1}"][data-ch="${chNum}"]`);
+                        if(box) box.classList.add('active');
+                    }
+                }
+            }
+            if(isBlank) {
+                document.getElementById('status-text').innerText = "(තවම රටාවක් ඇඳ නැත)";
+                document.getElementById('status-text').style.color = "#ffbb00";
+            } else {
+                document.getElementById('status-text').innerText = "✓ මතකයේ ඇත";
+                document.getElementById('status-text').style.color = "#00ffcc";
+            }
+        }
+
+        function clearGrid() {
+            document.querySelectorAll('.box').forEach(b => b.classList.remove('active'));
+            let pNum = pSelect.value;
+            allPatternsData[pNum] = Array(currentMaxSteps).fill("0b0");
+        }
+
+        function downloadTxtFile() {
+            let chCount = parseInt(document.getElementById('channel-input').value) || 5;
+            
+            let activePatternsCount = 0;
+            for (let p = 1; p <= totalPatterns; p++) {
+                if (allPatternsData[p] && allPatternsData[p].maxSteps) {
+                    activePatternsCount = p;
+                }
+            }
+            
+            if (activePatternsCount === 0) activePatternsCount = 1; 
+
+            let out = `const int numLights = ${chCount};\n`;
+            out += `const int totalPatterns = ${activePatternsCount};\n\n`; 
+            
+            out += `const int patternSteps[${activePatternsCount}] = {\n  `;
+            for(let p = 1; p <= activePatternsCount; p++) {
+                let stepsCount = allPatternsData[p].maxSteps || currentMaxSteps;
+                out += stepsCount + (p < activePatternsCount ? ", " : "");
+            }
+            out += `\n};\n\n`;
+
+            let absMax = 10;
+            for(let p = 1; p <= activePatternsCount; p++) {
+                let sc = allPatternsData[p].maxSteps || 10;
+                if(sc > absMax) absMax = sc;
+            }
+
+            out += `const unsigned long myPatterns[${activePatternsCount}][${absMax}] PROGMEM = {\n`;
+            for(let p = 1; p <= activePatternsCount; p++) {
+                let stepArray = [...allPatternsData[p]];
+                while(stepArray.length < absMax) stepArray.push("0b0");
+                out += "  {" + stepArray.join(", ") + "}, \n";
+            }
+            out += "};";
+
+            let blob = new Blob([out], { type: "text/plain;charset=utf-8" });
+            let a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "harsha_pcb_patterns.txt";
+            a.click();
+        }
+
+        resetGrid();
+    </script>
+</body>
+</html>
